@@ -88,7 +88,10 @@ module.exports = fp(async (fastify, options) => {
       },
       { transaction }
     );
-    emitChange(tenantId);
+    // 外层事务未提交前不通知：避免 Excel 导入 / syncOrg 批量创建时子应用提前回拉空窗；由调用方 commit 后统一 emitChange
+    if (!transaction) {
+      emitChange(tenantId);
+    }
     return tenantUser;
   };
 
