@@ -51,11 +51,14 @@ describe('mfa-setting（sqlite 端到端）', () => {
     assert.equal(row.options.other, 1);
   });
 
-  it('管理端校验：必须传 tenantId，maxAge 不能为负，methods 只支持 sms', async () => {
+  it('管理端校验：必须传 tenantId，maxAge 不能为负，未知方式拒绝，四种方式可以保存', async () => {
     const tenantId = String(tenant.id);
     assert.equal((await fastify.inject({ method: 'GET', url: `${P}/admin/mfa-setting/detail` })).statusCode, 400);
     assert.equal((await fastify.inject({ method: 'POST', url: `${P}/admin/mfa-setting/save`, payload: { tenantId, maxAge: -1 } })).statusCode, 400);
-    assert.equal((await fastify.inject({ method: 'POST', url: `${P}/admin/mfa-setting/save`, payload: { tenantId, methods: ['totp'] } })).statusCode, 400);
+    assert.equal((await fastify.inject({ method: 'POST', url: `${P}/admin/mfa-setting/save`, payload: { tenantId, methods: ['push'] } })).statusCode, 400);
+    const saved = await fastify.inject({ method: 'POST', url: `${P}/admin/mfa-setting/save`, payload: { tenantId, methods: ['sms', 'email', 'totp', 'webauthn'] } });
+    assert.equal(saved.statusCode, 200);
+    assert.deepEqual(saved.json().methods, ['sms', 'email', 'totp', 'webauthn']);
   });
 
   it('权限树包含 setting:mfa-setting', async () => {
