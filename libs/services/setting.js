@@ -6,7 +6,7 @@ const pick = require('lodash/pick');
 const { withTransaction } = require('../utils/withTransaction');
 const { createError } = require('../utils/intl');
 
-// maxAge 单位秒：同一登录会话内距上次 MFA 验证超过该时长需重新验证，0 表示每次授权都验证
+// maxAge 单位秒：距上次验证超过该时长需重新验证，与是否退出登录无关。0 按默认 86400
 const MFA_DEFAULT = { enabled: false, methods: ['sms'], maxAge: 86400 };
 const MFA_FIELDS = Object.keys(MFA_DEFAULT);
 

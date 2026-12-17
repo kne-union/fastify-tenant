@@ -4,9 +4,9 @@ const { createError } = require('../utils/intl');
 const R = require('../schema/response');
 
 const mfaProperties = () => ({
-  enabled: { type: 'boolean', description: '是否开启 MFA，开启后通过 OIDC 登录进入本租户需要短信验证' },
-  methods: { type: 'array', items: { type: 'string', enum: ['sms'] }, minItems: 1, description: '验证方式，目前只支持 sms' },
-  maxAge: { type: 'integer', minimum: 0, description: 'MFA 有效期（秒），同一登录会话内超过该时长需重新验证，0 表示每次授权都验证' }
+  enabled: { type: 'boolean', description: '是否开启 MFA，开启后通过 OIDC 登录进入本租户需要完成其中一种验证' },
+  methods: { type: 'array', items: { type: 'string', enum: ['sms', 'email', 'totp', 'webauthn'] }, minItems: 1, description: '允许的验证方式：sms 短信，email 邮箱，totp 验证器，webauthn 本机验证。不传时保持短信' },
+  maxAge: { type: 'integer', minimum: 0, description: 'MFA 有效期（秒）。超过后需重新验证，与是否退出登录无关。0 按默认 86400' }
 });
 
 const mfaConfig = () =>
