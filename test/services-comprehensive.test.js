@@ -86,11 +86,11 @@ describe('services（内存假模型集成）', () => {
     const d = await ctx.ns.services.user.detail({ tenantId, id: userId });
     assert.equal(d.email, 'a@b.c');
 
-    const token = ctx.fastify.jwt.sign({ payload: { id: userId, tenantId } });
-    const parsed = await ctx.ns.services.user.parseToken({ token });
+    const { invite } = await ctx.ns.services.user.inviteToken({ tenantId, id: userId });
+    const parsed = await ctx.ns.services.user.parseToken({ invite });
     assert.equal(parsed.tenantUser.id, userId);
 
-    await ctx.ns.services.user.join({ id: 'account-1' }, { token });
+    await ctx.ns.services.user.join({ id: 'account-1' }, { invite });
     const again = await ctx.ns.services.user.detail({ tenantId, id: userId });
     assert.equal(again.userId, 'account-1');
   });

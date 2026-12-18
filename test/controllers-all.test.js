@@ -44,7 +44,7 @@ describe('controllers /tenant 路由', () => {
         setStatus: async b => {
           hit.userSetStatus = b;
         },
-        inviteToken: async () => ({ token: 'x' }),
+        inviteToken: async () => ({ invite: 'x', language: 'en-US', inviteUrl: 'http://test.local/join-tenant?invite=x&language=en-US' }),
         sendInviteMessage: async b => {
           hit.sendInvite = b;
         }
@@ -92,10 +92,10 @@ describe('controllers /tenant 路由', () => {
     const res = await fastify.inject({
       method: 'POST',
       url: `${prefix}/parse-join-token`,
-      payload: { token: 'abc' }
+      payload: { invite: 'abc' }
     });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(hit.parseToken, { token: 'abc' });
+    assert.deepEqual(hit.parseToken, { invite: 'abc' });
   });
 
   it('GET getUserInfo 返回 userInfo 与 tenantUserInfo', async () => {

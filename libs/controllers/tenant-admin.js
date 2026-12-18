@@ -1167,7 +1167,7 @@ module.exports = fp(async (fastify, options) => {
       schema: {
         tags: ['租户管理后台-成员'],
         summary: '获取用户邀请链接',
-        description: '生成租户用户的邀请 token，用于拼接加入租户链接',
+        description: '生成租户用户的邀请短码和加入链接',
         query: {
           type: 'object',
           properties: {

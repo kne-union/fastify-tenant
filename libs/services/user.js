@@ -9,6 +9,7 @@ const { normalizeTenantUserStatus } = require('../utils/normalizeTenantUserStatu
 const { pickOrgIdsFromInput, buildJsonArrayContainsWhere, buildUserOrgMembershipWhere, attachUserOrgDisplay, getUserOrgIds } = require('../utils/tenantOrgIds');
 const { getSequelize } = require('../utils/sequelize');
 const findDataScopeByPermissionCode = require('../utils/findDataScopeByPermissionCode');
+const { resolveShortenServices } = require('../utils/shorten');
 const get = require('lodash/get');
 const {
   mergeThirdLoginOptions,
@@ -137,16 +138,74 @@ module.exports = fp(async (fastify, options) => {
     });
   };
 
+  const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const INVITE_PURPOSE = 'tenant-invite';
+  const INVITE_TITLES = {
+    'zh-CN': '加入租户邀请',
+    'en-US': 'Tenant Invitation'
+  };
+
+  const resolveInviteLanguage = tenant => {
+    const language = tenant?.defaultLanguage;
+    if (language === 'zh-CN' || language === 'en-US') {
+      return language;
+    }
+    return 'en-US';
+  };
+
+  const requireShortenServices = () => {
+    const shortenServices = resolveShortenServices(fastify);
+    if (!shortenServices?.sign || !shortenServices?.decode) {
+      throw new Error('短链服务未配置');
+    }
+    return shortenServices;
+  };
+
+  const buildInviteUrl = (invite, language) => {
+    const url = new URL('/join-tenant', fastify.config.ORIGIN);
+    url.searchParams.set('invite', invite);
+    url.searchParams.set('language', language);
+    return url.toString();
+  };
+
+  const readInvitePayload = async invite => {
+    let raw;
+    try {
+      raw = await requireShortenServices().decode(invite);
+    } catch (e) {
+      throw createError(null, 'inviteLinkInvalid');
+    }
+    let payload;
+    try {
+      payload = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) {
+      throw createError(null, 'inviteLinkInvalid');
+    }
+    if (!payload || payload.purpose !== INVITE_PURPOSE || !payload.id || !payload.tenantId) {
+      throw createError(null, 'inviteLinkInvalid');
+    }
+    return payload;
+  };
+
   const inviteToken = async ({ tenantId, id }) => {
     await services.managed?.assertNotManaged(tenantId);
     const tenantUser = await detail({ tenantId, id });
-    const token = fastify.jwt.sign({ payload: { id: tenantUser.id, tenantId: tenantUser.tenantId } }, { expiresIn: '7d' });
-    return { token };
+    const language = resolveInviteLanguage(tenantUser.tenant);
+    const expiresAt = Date.now() + INVITE_TTL_MS;
+    const invite = await requireShortenServices().sign(
+      JSON.stringify({ purpose: INVITE_PURPOSE, id: tenantUser.id, tenantId: tenantUser.tenantId }),
+      expiresAt
+    );
+    return {
+      invite,
+      language,
+      inviteUrl: buildInviteUrl(invite, language)
+    };
   };
 
   const sendInviteMessage = async ({ tenantId, id }) => {
     const tenantUser = await detail({ tenantId, id });
-    const { token } = await inviteToken({ tenantId, id });
+    const { inviteUrl, language } = await inviteToken({ tenantId, id });
     const name = tenantUser.email || tenantUser.phone;
     if (!name) {
       throw createError(null, 'emailOrPhoneRequired');
@@ -158,30 +217,29 @@ module.exports = fp(async (fastify, options) => {
       code: 'INVITETENANT',
       tenantId,
       props: {
-        inviteUrl: `${fastify.config.ORIGIN}/join-tenant?token=${token}`,
+        inviteUrl,
+        language,
         username: tenantUser.name,
         tenantName: tenantUser.tenant.name,
         companyName: tenantUser.tenant.company?.name,
         themeColor: tenantUser.tenant.themeColor
       },
       options: {
-        title: '加入租户邀请'
+        title: INVITE_TITLES[language]
       }
     });
   };
 
-  const parseToken = async ({ token }) => {
-    const { payload } = fastify.jwt.decode(token);
-    const { id, tenantId } = payload;
+  const parseToken = async ({ invite }) => {
+    const { id, tenantId } = await readInvitePayload(invite);
     const tenant = await services.tenant.detail({ id: tenantId });
     const company = await services.company.detail({ tenantId });
     const tenantUser = await detail({ tenantId, id });
     return { tenant, company, tenantUser };
   };
 
-  const join = async (authenticatePayload, { token }) => {
-    const { payload } = fastify.jwt.decode(token);
-    const { id, tenantId } = payload;
+  const join = async (authenticatePayload, { invite }) => {
+    const { id, tenantId } = await readInvitePayload(invite);
     await services.managed?.assertNotManaged(tenantId);
     const tenantUser = await detail({ tenantId, id });
     if (tenantUser.userId) {
@@ -657,17 +715,10 @@ module.exports = fp(async (fastify, options) => {
   const BIND_TOKEN_TTL_MS = 5 * 60 * 1000;
   const BIND_TOKEN_EXPIRES_IN = '5m';
 
-  const getThirdLoginShortenServices = () => {
-    if (typeof options.getThirdLoginShortenServices === 'function') {
-      return options.getThirdLoginShortenServices();
-    }
-    return fastify.thirdLoginShorten?.services || null;
-  };
-
   const resolveBindTokenPayload = async bindToken => {
     let token = bindToken;
     if (typeof token === 'string' && !token.includes('.')) {
-      const shortenServices = getThirdLoginShortenServices();
+      const shortenServices = resolveShortenServices(fastify);
       if (!shortenServices?.decode) {
         throw new Error('绑定链接无效或已过期');
       }
@@ -878,7 +929,7 @@ module.exports = fp(async (fastify, options) => {
       throw new Error('未开启自定义绑定');
     }
 
-    if (!getThirdLoginShortenServices()?.sign) {
+    if (!resolveShortenServices(fastify)?.sign) {
       throw new Error('短链服务未配置');
     }
 
@@ -919,7 +970,7 @@ module.exports = fp(async (fastify, options) => {
       { expiresIn: BIND_TOKEN_EXPIRES_IN }
     );
 
-    const bindToken = await getThirdLoginShortenServices().sign(jwtToken, expiresAt);
+    const bindToken = await requireShortenServices().sign(jwtToken, expiresAt);
     const targetIdQuery = config.targetId ? `&targetId=${encodeURIComponent(config.targetId)}` : '';
     const url = `${fastify.config.ORIGIN}/third-login?platform=${resolvedPlatform}&tenantId=${tenantId}&bindToken=${encodeURIComponent(bindToken)}${targetIdQuery}`;
 

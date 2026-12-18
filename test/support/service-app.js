@@ -597,6 +597,26 @@ async function buildServiceApp() {
 
   fastify.decorate('config', { ORIGIN: 'http://test.local' });
 
+  const shortenRows = new Map();
+  let shortenSeq = 0;
+  fastify.decorate('shorten', {
+    services: {
+      async sign(target, expires) {
+        shortenSeq += 1;
+        const code = `S${String(shortenSeq).padStart(5, '0')}`;
+        shortenRows.set(code, { target, expires });
+        return code;
+      },
+      async decode(code) {
+        const row = shortenRows.get(code);
+        if (!row || (row.expires && row.expires < Date.now())) {
+          throw new Error('shorten expired');
+        }
+        return row.target;
+      }
+    }
+  });
+
   const opts = { name: NS };
 
   await fastify.register(require('../../libs/services/setting.js'), opts);

@@ -280,16 +280,16 @@ module.exports = fp(async (fastify, options) => {
       schema: {
         tags: ['租户-当前用户'],
         summary: '解析租户邀请数据',
-        description: '解析邀请 token，返回邀请所属的租户、公司与被邀请的租户用户，用于加入前确认',
+        description: '解析邀请短码，返回邀请所属的租户、公司与被邀请的租户用户，用于加入前确认',
         body: {
           type: 'object',
           properties: {
-            token: {
+            invite: {
               type: 'string',
-              description: '邀请 token（来自获取用户邀请链接接口）'
+              description: '邀请短码（来自获取用户邀请链接接口）'
             }
           },
-          required: ['token']
+          required: ['invite']
         },
         response: R.success(
           '邀请数据',
@@ -313,16 +313,16 @@ module.exports = fp(async (fastify, options) => {
       schema: {
         tags: ['租户-当前用户'],
         summary: '加入租户',
-        description: '当前账号通过邀请 token 关联到对应租户用户，并设为默认租户；邀请链接只能使用一次',
+        description: '当前账号通过邀请短码关联到对应租户用户，并设为默认租户；邀请链接只能使用一次',
         body: {
           type: 'object',
           properties: {
-            token: {
+            invite: {
               type: 'string',
-              description: '邀请 token'
+              description: '邀请短码'
             }
           },
-          required: ['token']
+          required: ['invite']
         },
         response: R.empty()
       }
@@ -1149,7 +1149,7 @@ module.exports = fp(async (fastify, options) => {
       schema: {
         tags: ['租户-成员'],
         summary: '获取用户邀请链接',
-        description: '生成租户用户的邀请 token，用于拼接加入租户链接',
+        description: '生成租户用户的邀请短码和加入链接',
         query: {
           type: 'object',
           properties: {

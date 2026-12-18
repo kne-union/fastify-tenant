@@ -250,7 +250,12 @@ const languages = () =>
     defaultLanguage: str('默认系统语言')
   });
 
-const inviteToken = () => obj('邀请信息', { token: str('邀请 token，有效期 7 天') });
+const inviteToken = () =>
+  obj('邀请信息', {
+    invite: str('邀请短码，有效期 7 天'),
+    language: str('邀请语言，zh-CN 或 en-US'),
+    inviteUrl: str('加入租户链接')
+  });
 
 module.exports = {
   str,
