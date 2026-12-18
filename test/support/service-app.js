@@ -442,11 +442,24 @@ async function buildServiceApp() {
         } else if (where.phone != null && where.phone !== u.phone) {
           return false;
         }
+        if (where.userId != null && typeof where.userId === 'object') {
+          if (Object.prototype.hasOwnProperty.call(where.userId, Op.is)) {
+            if ((u.userId ?? null) !== where.userId[Op.is]) {
+              return false;
+            }
+          } else if (Object.prototype.hasOwnProperty.call(where.userId, Op.ne)) {
+            if ((u.userId ?? null) === where.userId[Op.ne]) {
+              return false;
+            }
+          }
+        } else if (where.userId !== undefined && where.userId !== u.userId) {
+          return false;
+        }
         for (const [k, v] of Object.entries(where)) {
           if (k === 'tenantId' || k === String(Op.and) || k === String(Op.or)) {
             continue;
           }
-          if (k === 'roles' || k === 'id' || k === 'tenantOrgIds' || k === 'email' || k === 'phone') {
+          if (k === 'roles' || k === 'id' || k === 'tenantOrgIds' || k === 'email' || k === 'phone' || k === 'userId') {
             continue;
           }
           if (v && typeof v === 'object' && Array.isArray(v[Op.in])) {
@@ -456,6 +469,9 @@ async function buildServiceApp() {
             continue;
           }
           if (v && typeof v === 'object' && v[Op.like] != null) {
+            continue;
+          }
+          if (v && typeof v === 'object' && (Object.prototype.hasOwnProperty.call(v, Op.is) || Object.prototype.hasOwnProperty.call(v, Op.ne))) {
             continue;
           }
           if (u[k] !== v) {
@@ -474,12 +490,14 @@ async function buildServiceApp() {
           update: async patch => Object.assign(row, patch),
           destroy: async () => users.delete(id),
           setDataValue(k, v) {
+            row[k] = v;
             row[`_${k}`] = v;
           },
           getDataValue(k) {
-            return row[`_${k}`];
+            return row[k] ?? row[`_${k}`];
           }
         };
+        row.inviteStatus = row.userId ? 'joined' : 'pending';
         users.set(id, row);
         return row;
       },

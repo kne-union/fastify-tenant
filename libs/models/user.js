@@ -30,6 +30,13 @@ module.exports = ({ DataTypes, options }) => {
         comment: '状态',
         defaultValue: 'open'
       },
+      // 由是否绑定账号 userId 推导：pending 待加入，joined 已加入（不落库）
+      inviteStatus: {
+        type: DataTypes.VIRTUAL,
+        get() {
+          return this.getDataValue('userId') ? 'joined' : 'pending';
+        }
+      },
       roles: {
         type: DataTypes.JSONB,
         comment: '角色',

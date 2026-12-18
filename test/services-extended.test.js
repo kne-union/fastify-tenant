@@ -208,6 +208,26 @@ describe('services 扩展（tenant / role / user / company / setting）', () => 
     });
     assert.equal(byId.totalCount, 1);
     assert.equal(byId.pageData[0].id, u.id);
+    assert.equal(byId.pageData[0].inviteStatus, 'pending');
+
+    const pendingOnly = await ctx.ns.services.user.list({
+      tenantId,
+      filter: { inviteStatus: 'pending' },
+      perPage: 50,
+      currentPage: 1
+    });
+    assert.ok(pendingOnly.pageData.every(row => !row.userId && row.inviteStatus === 'pending'));
+    assert.ok(pendingOnly.pageData.some(row => row.id === u.id));
+
+    const joinedOnly = await ctx.ns.services.user.list({
+      tenantId,
+      filter: { inviteStatus: 'joined' },
+      perPage: 50,
+      currentPage: 1
+    });
+    assert.ok(joinedOnly.pageData.every(row => !!row.userId && row.inviteStatus === 'joined'));
+    assert.ok(!joinedOnly.pageData.some(row => row.id === u.id));
+
     await ctx.ns.services.user.setStatus({ tenantId, id: u.id, status: 'open' });
     const sent = [];
     const originalSendMessage = ctx.fastify.message.services.sendMessage;
