@@ -356,6 +356,14 @@ module.exports = fp(async (fastify, options) => {
       }
     }
 
+    // 邀请状态：pending 未绑定账号（待加入），joined 已绑定账号（已加入）
+    const inviteStatus = filter.inviteStatus != null ? String(filter.inviteStatus).trim() : '';
+    if (inviteStatus === 'pending') {
+      whereQuery.userId = { [Op.is]: null };
+    } else if (inviteStatus === 'joined') {
+      whereQuery.userId = { [Op.ne]: null };
+    }
+
     const { count, rows } = await models.user.findAndCountAll({
       where: whereQuery,
       offset: perPage * (currentPage - 1),
@@ -377,6 +385,8 @@ module.exports = fp(async (fastify, options) => {
           'roles',
           item.roles.map(role => rolesMap.get(role)).filter(item => !!item)
         );
+        // 显式挂上，兼容测试假模型；真实 Sequelize 另有 VIRTUAL getter
+        item.inviteStatus = item.userId ? 'joined' : 'pending';
         attachUserOrgDisplay(item, orgById, buildOrgNamePath);
         return item;
       }),
