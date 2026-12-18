@@ -1,6 +1,6 @@
 {
   "name": "@kne/fastify-tenant",
-  "version": "1.0.7",
+  "version": "1.0.9",
   "description": "用于实现一个租户系统",
   "main": "index.js",
   "scripts": {
@@ -60,6 +60,7 @@
   },
   "dependencies": {
     "@kne/fastify-intl": "^0.1.5",
+    "@kne/fastify-shorten": "^1.0.17",
     "http-errors": "^2.0.1",
     "js-yaml": "^4.1.1",
     "lodash": "^4.17.21"

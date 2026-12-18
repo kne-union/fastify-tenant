@@ -19,7 +19,11 @@ function createControllerServices(overrides = {}) {
       list: async () => ({ pageData: [], totalCount: 0 }),
       listByDataPermission: async () => ({ pageData: [], totalCount: 0 }),
       setStatus: noop,
-      inviteToken: async () => ({ token: 't' }),
+      inviteToken: async () => ({
+        invite: 't',
+        language: 'en-US',
+        inviteUrl: 'http://test.local/join-tenant?invite=t&language=en-US'
+      }),
       sendInviteMessage: noop,
       permissionList: async () => ({ codes: [] }),
       getThirdLoginUrl: async () => ({ redirectUrl: '/third-login-result', companyName: 'C', logo: null, configProps: {} }),

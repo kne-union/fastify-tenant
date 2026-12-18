@@ -33,8 +33,8 @@ describe('controllers 全路由冒烟（期望 <500，覆盖 handler 注册）',
     after(() => app.close());
 
     const routes = [
-      ['POST', `${prefix}/parse-join-token`, { payload: { token: 't' } }],
-      ['POST', `${prefix}/join`, { payload: { token: 't' } }],
+      ['POST', `${prefix}/parse-join-token`, { payload: { invite: 't' } }],
+      ['POST', `${prefix}/join`, { payload: { invite: 't' } }],
       ['GET', `${prefix}/available-list`, {}],
       ['POST', `${prefix}/switch-default-tenant`, { payload: { tenantId: 'tid' } }],
       ['GET', `${prefix}/getUserInfo`, {}],

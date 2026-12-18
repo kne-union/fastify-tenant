@@ -70,6 +70,16 @@ module.exports = fp(
 
     const changeListeners = new Set();
 
+    const { hasShortenServices } = require('./libs/utils/shorten');
+    const hostShortenReady = fastify.hasDecorator('shorten') && hasShortenServices(fastify.shorten);
+    if (!hostShortenReady && !(fastify.hasDecorator('tenant-shorten') && hasShortenServices(fastify['tenant-shorten']))) {
+      await fastify.register(require('@kne/fastify-shorten'), {
+        name: 'tenant-shorten',
+        dbTableNamePrefix: 't_tenant_',
+        enableHttp: false
+      });
+    }
+
     fastify.register(require('@kne/fastify-namespace'), {
       options,
       name: options.name,

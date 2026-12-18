@@ -26,6 +26,7 @@ module.exports = {
   tenantUserStatusInvalid: 'Invalid user status',
   tenantAlreadyJoined: 'The current user has already joined this tenant',
   inviteLinkUsed: 'This invitation link has already been used, please log in directly or contact the administrator',
+  inviteLinkInvalid: 'The invitation link is invalid or has expired',
   userIdRequired: 'User ID is required',
   userNotFoundOrClosed: 'User does not exist or is closed',
   userNotFoundOrUnbound: 'User does not exist or is not bound',

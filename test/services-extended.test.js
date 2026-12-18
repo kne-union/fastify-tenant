@@ -212,10 +212,20 @@ describe('services 扩展（tenant / role / user / company / setting）', () => 
     const sent = [];
     const originalSendMessage = ctx.fastify.message.services.sendMessage;
     ctx.fastify.message.services.sendMessage = async payload => sent.push(payload);
+    const languages = await ctx.ns.services.tenant.getLanguages({ tenantId });
+    const expectedLanguage = languages.defaultLanguage === 'zh-CN' ? 'zh-CN' : 'en-US';
     await ctx.ns.services.user.sendInviteMessage({ tenantId, id: u.id });
     ctx.fastify.message.services.sendMessage = originalSendMessage;
     assert.equal(sent[0].code, 'INVITETENANT');
     assert.equal(sent[0].tenantId, tenantId);
+    assert.equal(sent[0].props.language, expectedLanguage);
+    assert.equal(sent[0].options.title, expectedLanguage === 'zh-CN' ? '加入租户邀请' : 'Tenant Invitation');
+    const inviteUrl = new URL(sent[0].props.inviteUrl);
+    assert.equal(inviteUrl.origin + inviteUrl.pathname, 'http://test.local/join-tenant');
+    assert.equal(inviteUrl.searchParams.get('language'), expectedLanguage);
+    assert.ok(inviteUrl.searchParams.get('invite'));
+    assert.equal(inviteUrl.searchParams.get('token'), null);
+    await assert.rejects(() => ctx.ns.services.user.parseToken({ invite: 'eyJhbGciOiJub25lIn0.payload.sig' }), /邀请链接无效或已过期/);
     await ctx.ns.services.user.remove({ tenantId, id: u.id });
   });
 

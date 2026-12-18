@@ -132,7 +132,7 @@ describe('必填参数校验', () => {
     assert.equal(res.statusCode, 400, `${method} ${url} -> ${res.statusCode} ${res.body}`);
   };
 
-  it('parse-join-token / join 缺 token 返回 400', async () => {
+  it('parse-join-token / join 缺 invite 返回 400', async () => {
     await expect400(tenantApp, 'POST', `${prefix}/parse-join-token`, {});
     await expect400(tenantApp, 'POST', `${prefix}/join`, {});
   });

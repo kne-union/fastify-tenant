@@ -26,6 +26,7 @@ module.exports = {
   tenantUserStatusInvalid: '无效的用户状态',
   tenantAlreadyJoined: '当前用户已经绑定过此租户不能重复绑定',
   inviteLinkUsed: '当前认证链接已经被使用，请直接登录或者联系管理员',
+  inviteLinkInvalid: '邀请链接无效或已过期',
   userIdRequired: '用户ID不能为空',
   userNotFoundOrClosed: '用户不存在或已关闭',
   userNotFoundOrUnbound: '用户不存在或未绑定',
