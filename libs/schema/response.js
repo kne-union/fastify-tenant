@@ -94,6 +94,7 @@ const tenantUser = () =>
     id: str('租户用户 ID'),
     tenantId: any('所属租户 ID'),
     userId: any('关联的账号用户 ID，未加入时为空'),
+    inviteStatus: str('邀请状态：pending 待加入，joined 已加入（由是否绑定 userId 推导）'),
     name: str('姓名'),
     avatar: str('头像文件 ID'),
     gender: str('性别：F 女，M 男'),

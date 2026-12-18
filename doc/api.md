@@ -514,6 +514,7 @@ GET `/api/tenant/user-list`
 | filter.email | query | string | 否 | - | 邮箱模糊搜索 |
 | filter.phone | query | string | 否 | - | 手机号模糊搜索（兼容 `138…` / `+86 138…` / `+86138…`） |
 | filter.status | query | string | 否 | - | 状态：open / closed |
+| filter.inviteStatus | query | string | 否 | - | 邀请状态：pending 待加入 / joined 已加入 |
 | filter.tenantOrgId | query | string | 否 | - | 组织 ID（含下级） |
 | filter.roles | query | string \| string[] | 否 | - | 角色 ID |
 | filter.id / filter.ids | query | string \| string[] | 否 | - | 用户 ID |

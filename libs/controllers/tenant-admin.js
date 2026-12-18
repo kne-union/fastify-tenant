@@ -1060,7 +1060,8 @@ module.exports = fp(async (fastify, options) => {
             tenantId: tenantIdProp(),
             filter: {
               type: 'object',
-              description: '筛选条件：keyword 按姓名/邮箱/手机/描述模糊匹配，email、phone 模糊匹配，status 状态，tenantOrgId 所属组织（含下级），roles / role 角色 ID，id / ids 用户 ID，synced 是否同步用户'
+              description:
+                '筛选条件：keyword 按姓名/邮箱/手机/描述模糊匹配，email、phone 模糊匹配，status 状态，inviteStatus 邀请状态（pending 待加入 / joined 已加入），tenantOrgId 所属组织（含下级），roles / role 角色 ID，id / ids 用户 ID，synced 是否同步用户'
             },
             ...pageQueryProps()
           },
