@@ -2,6 +2,7 @@ module.exports = {
   authenticationFailed: '身份认证失败',
   authenticationExpired: '身份认证超时',
   userInfoUnavailable: '无法获取用户信息',
+  accountLoginRequired: '当前登录方式不支持此操作，请使用平台账号登录',
   operationNotAllowed: '不能进行此操作',
   operationFailed: '操作失败',
   accessDenied: '无权访问',

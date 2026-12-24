@@ -74,14 +74,14 @@ describe('OIDC 适配：tenantId 优先与 onPermissionChange', () => {
 
   it('should notify when tenant user status changes', async () => {
     await ctx.ns.services.user.setStatus({ tenantId: tenantA, id: 'tu-a', status: 'closed' });
-    assert.deepEqual(calls, [{ tenantId: tenantA, userIds: ['account-1'], reason: 'tenant-user-status' }]);
+    assert.deepEqual(calls, [{ tenantId: tenantA, userIds: ['account-1'], tenantUserIds: ['tu-a'], reason: 'tenant-user-status' }]);
     await ctx.ns.services.user.setStatus({ tenantId: tenantA, id: 'tu-a', status: 'open' });
   });
 
   it('should notify users holding the role when role permissions change', async () => {
     const notify = ctx.ns.services.permissionChange.notify;
     await notify({ tenantId: tenantB, roleKeys: ['role-x'], reason: 'role-permissions' });
-    assert.deepEqual(calls, [{ tenantId: tenantB, userIds: ['account-1'], reason: 'role-permissions' }]);
+    assert.deepEqual(calls, [{ tenantId: tenantB, userIds: ['account-1'], tenantUserIds: ['tu-b'], reason: 'role-permissions' }]);
     calls.length = 0;
     await notify({ tenantId: tenantB, roleKeys: ['role-other'], reason: 'role-permissions' });
     assert.deepEqual(calls, []);
@@ -89,7 +89,7 @@ describe('OIDC 适配：tenantId 优先与 onPermissionChange', () => {
 
   it('should notify all tenant users when tenant status changes', async () => {
     await ctx.ns.services.tenant.setStatus({ id: tenantB, status: 'closed' });
-    assert.deepEqual(calls, [{ tenantId: tenantB, userIds: ['account-1'], reason: 'tenant-status' }]);
+    assert.deepEqual(calls, [{ tenantId: tenantB, userIds: ['account-1'], tenantUserIds: ['tu-b'], reason: 'tenant-status' }]);
   });
 
   it('should not throw when callback fails', async () => {

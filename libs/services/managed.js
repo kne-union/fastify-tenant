@@ -217,27 +217,29 @@ module.exports = fp(async (fastify, options) => {
   };
 
   /**
-   * 同步前后访问数据有变化的成员（账号 id）。新建的租户与新加入的成员此前没有访问权，不需要撤销令牌；
+   * 同步前后访问数据有变化的成员（账号 id 与租户用户 id）。新建的租户与新加入的成员此前没有访问权，不需要撤销令牌；
    * 租户状态或租户权限变化影响全部成员。
    */
-  const changedAccessUserIds = (before, after) => {
-    if (!before) {
-      return [];
-    }
+  const changedAccessMembers = (before, after) => {
     const userIds = new Set();
-    if (before.tenant !== after.tenant) {
-      before.users.forEach(user => user.userId && userIds.add(String(user.userId)));
-      after.users.forEach(user => user.userId && userIds.add(String(user.userId)));
-      return [...userIds];
+    const tenantUserIds = new Set();
+    const add = (id, ...users) => {
+      tenantUserIds.add(id);
+      users.forEach(user => user?.userId && userIds.add(String(user.userId)));
+    };
+    if (before && before.tenant !== after.tenant) {
+      before.users.forEach((user, id) => add(id, user));
+      after.users.forEach((user, id) => add(id, user));
+    } else if (before) {
+      const changedRoles = new Set([...new Set([...before.roles.keys(), ...after.roles.keys()])].filter(id => before.roles.get(id) !== after.roles.get(id)));
+      before.users.forEach((previous, id) => {
+        const current = after.users.get(id);
+        if (!current || current.key !== previous.key || previous.roles.some(roleId => changedRoles.has(roleId))) {
+          add(id, previous, current);
+        }
+      });
     }
-    const changedRoles = new Set([...new Set([...before.roles.keys(), ...after.roles.keys()])].filter(id => before.roles.get(id) !== after.roles.get(id)));
-    before.users.forEach((previous, id) => {
-      const current = after.users.get(id);
-      if (!current || current.key !== previous.key || previous.roles.some(roleId => changedRoles.has(roleId))) {
-        [previous.userId, current?.userId].filter(Boolean).forEach(userId => userIds.add(String(userId)));
-      }
-    });
-    return [...userIds];
+    return { userIds: [...userIds], tenantUserIds: [...tenantUserIds] };
   };
 
   /**
@@ -253,10 +255,10 @@ module.exports = fp(async (fastify, options) => {
     const result = await withTransaction(fastify, async transaction => {
       const existing = await findByHostTenantId({ issuer, hostTenantId: String(snapshot.tenant.id) }, { transaction });
       const before = existing ? await captureAccess({ tenantId: existing.id, transaction }) : null;
-      const finish = async tenant => ({ tenant, userIds: changedAccessUserIds(before, await captureAccess({ tenantId: tenant.id, transaction })) });
+      const finish = async tenant => ({ tenant, changed: changedAccessMembers(before, await captureAccess({ tenantId: tenant.id, transaction })) });
       const tenant = await upsertTenant({ issuer, snapshot, transaction });
       if (!tenant) {
-        return { tenant, userIds: [] };
+        return { tenant };
       }
       if (!snapshot.enabled) {
         return finish(tenant);
@@ -272,7 +274,7 @@ module.exports = fp(async (fastify, options) => {
       return finish(tenant);
     });
     if (result.tenant) {
-      await services.permissionChange?.notify({ tenantId: result.tenant.id, userIds: result.userIds, reason: 'managed-snapshot' });
+      await services.permissionChange?.notify({ tenantId: result.tenant.id, ...result.changed, reason: 'managed-snapshot' });
       fastify[options.name].emitChange?.({ tenantId: result.tenant.id, type: 'snapshot' });
     }
     return result.tenant;

@@ -104,7 +104,7 @@ npm i --save @kne/fastify-tenant
 | permissionsProfile | string | `./libs/permissions.js` | 权限配置文件路径（支持 .js / .yml / .json） |
 | intlNamespace | string | `intl` | @kne/fastify-intl 的命名空间；未注册时错误文案固定返回内置中文 |
 | excludeMessageCodes | array\<string\> | `[]` | 消息设置中不允许租户自定义的模版编码（如账号验证码等拿不到租户上下文的邮件）；在 fastify-message 白名单之外再排除 |
-| onPermissionChange | function | `null` | 成员角色、成员状态、成员移除、角色权限 / 状态、租户状态 / 权限变化后回调，参数 `{ tenantId, userIds, reason }`（`userIds` 为账号用户 id）；回调异常只记录日志。接入 fastify-oidc 时设为 `payload => fastify.oidc.onPermissionChange(payload)` |
+| onPermissionChange | function | `null` | 成员角色、成员状态、成员移除、角色权限 / 状态、租户状态 / 权限变化后回调，参数 `{ tenantId, userIds, tenantUserIds, reason }`（`userIds` 为账号用户 id，`tenantUserIds` 为租户用户 id，成员没有平台账号时只有后者）；回调异常只记录日志。接入 fastify-oidc 时设为 `payload => fastify.oidc.onPermissionChange(payload)` |
 
 > **当前租户来源**：`authenticate.tenantUser` 与 `services.user.getTenantUserInfo` 优先使用 `authenticatePayload.tenantId`（如 OIDC access_token 中的租户），没有时才回退到用户的默认租户（`userDefault`）。
 
@@ -307,6 +307,13 @@ fastify.register(require('@kne/fastify-tenant'));
 | `org` | 组织创建、编辑、删除、批量导入、第三方组织同步完成 |
 | `snapshot` | 托管租户 `applySnapshot` 完成 |
 
+##### 第三方登录身份核实
+
+| 方法 | 参数 | 返回值 | 说明 |
+|------|------|--------|------|
+| `services.user.resolveThirdLoginIdentity` | 同 `getThirdLoginResult` | `{ user, thirdLoginResult }` | 核实第三方身份并匹配租户用户，不签发 token，由调用方建立会话；`thirdLoginResult` 为宿主 `thirdLogin.getThirdLoginResult` 的返回值 |
+| `services.user.getThirdLoginResult` | `{ tenantId, platform, targetId, redirect, ... }` | `{ token, platform, redirectUrl, name, avatar, email, phone }` | 核实身份后签发 7 天有效的 token；`redirectUrl` 默认 `/tenant` |
+
 ##### 托管租户
 
 由宿主系统（如 `@kne/fastify-oidc` 主系统）同步过来的租户称为托管租户，标记记录在 `tenant.options.managedBy = { issuer, hostTenantId, syncedAt, files }`（`files` 为宿主文件 id 到本地文件 id 的映射，由同步方传入），`getUserInfo` 与管理端租户详情 / 列表返回的 tenant 中都带有该字段。
@@ -373,6 +380,8 @@ dataScope type 取值：`self`（仅本人）、`owner`（本人 + 负责部门�
 #### 租户用户 API
 
 以下接口需用户认证，租户侧接口自动从上下文获取 `tenantId`。
+
+解析租户邀请数据、加入租户、用户可用租户列表、切换用户默认租户只支持平台账号；以租户用户身份登录（没有平台账号 id）时返回 403。
 
 ##### 解析租户邀请数据
 

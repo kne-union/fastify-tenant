@@ -192,10 +192,7 @@ module.exports = fp(async (fastify, options) => {
     const tenantUser = await detail({ tenantId, id });
     const language = resolveInviteLanguage(tenantUser.tenant);
     const expiresAt = Date.now() + INVITE_TTL_MS;
-    const invite = await requireShortenServices().sign(
-      JSON.stringify({ purpose: INVITE_PURPOSE, id: tenantUser.id, tenantId: tenantUser.tenantId }),
-      expiresAt
-    );
+    const invite = await requireShortenServices().sign(JSON.stringify({ purpose: INVITE_PURPOSE, id: tenantUser.id, tenantId: tenantUser.tenantId }), expiresAt);
     return {
       invite,
       language,
@@ -562,7 +559,7 @@ module.exports = fp(async (fastify, options) => {
     await services.managed?.assertNotManaged(tenantId);
     const tenantUser = await detail({ tenantId, id });
     await tenantUser.update({ status: normalized });
-    await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], reason: 'tenant-user-status' });
+    await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], tenantUserIds: [tenantUser.id], reason: 'tenant-user-status' });
     emitChange(tenantId);
 
     return tenantUser;
@@ -619,7 +616,7 @@ module.exports = fp(async (fastify, options) => {
 
     await tenantUser.update(updateData);
     if (rolesChanged) {
-      await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], reason: 'tenant-user-roles' });
+      await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], tenantUserIds: [tenantUser.id], reason: 'tenant-user-roles' });
     }
     emitChange(tenantId);
 
@@ -631,7 +628,7 @@ module.exports = fp(async (fastify, options) => {
     const tenantUser = await detail({ tenantId, id });
     await models.org.update({ leaderUserId: null }, { where: { leaderUserId: id, tenantId } });
     await tenantUser.destroy();
-    await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], reason: 'tenant-user-remove' });
+    await services.permissionChange?.notify({ tenantId, userIds: [tenantUser.userId], tenantUserIds: [tenantUser.id], reason: 'tenant-user-remove' });
     emitChange(tenantId);
   };
 
@@ -888,7 +885,8 @@ module.exports = fp(async (fastify, options) => {
     };
   };
 
-  const getThirdLoginResult = async props => {
+  /** 只核实第三方身份并匹配租户用户，不签发 token；由调用方（如 fastify-oidc）建立会话 */
+  const resolveThirdLoginIdentity = async props => {
     if (!props.tenantId) {
       throw createError(null, 'tenantIdRequired');
     }
@@ -914,7 +912,12 @@ module.exports = fp(async (fastify, options) => {
 
     const thirdLoginResult = await options.thirdLogin.getThirdLoginResult(resultProps);
     const user = await resolveThirdLoginUser(resultProps, thirdLoginResult);
-    return buildThirdLoginResponse(user, thirdLoginResult, resultProps);
+    return { user, thirdLoginResult };
+  };
+
+  const getThirdLoginResult = async props => {
+    const { user, thirdLoginResult } = await resolveThirdLoginIdentity(props);
+    return buildThirdLoginResponse(user, thirdLoginResult, props);
   };
 
   const thirdLoginBindToken = async ({ tenantId, id, platform, targetId, tenantUserId }) => {
@@ -1040,6 +1043,7 @@ module.exports = fp(async (fastify, options) => {
       getThirdLoginTenantUserInfo,
       getThirdLoginUrl,
       getThirdLoginResult,
+      resolveThirdLoginIdentity,
       thirdLoginBindToken,
       thirdLoginUnbind,
       list,
