@@ -2,6 +2,7 @@ module.exports = {
   authenticationFailed: 'Authentication failed',
   authenticationExpired: 'Authentication expired',
   userInfoUnavailable: 'Unable to get user information',
+  accountLoginRequired: 'This sign-in method does not support this action. Please sign in with a platform account',
   operationNotAllowed: 'This operation is not allowed',
   operationFailed: 'Operation failed',
   accessDenied: 'Access denied',

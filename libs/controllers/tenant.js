@@ -1,5 +1,6 @@
 const fp = require('fastify-plugin');
-const { createBusinessError } = require('../utils/intl');
+const { Forbidden } = require('http-errors');
+const { createError } = require('../utils/intl');
 const R = require('../schema/response');
 
 const thirdLoginPlatformProp = description => ({ type: 'string', enum: ['wecom', 'dingtalk', 'beisen'], description: `${description}：wecom 企业微信，dingtalk 钉钉，beisen 北森` });
@@ -302,6 +303,9 @@ module.exports = fp(async (fastify, options) => {
       }
     },
     async request => {
+      if (!request.userInfo.id) {
+        throw createError(Forbidden, 'accountLoginRequired');
+      }
       return services.user.parseToken(request.body);
     }
   );
@@ -329,7 +333,7 @@ module.exports = fp(async (fastify, options) => {
     },
     async request => {
       if (!request.userInfo.id) {
-        throw createBusinessError(500, 'userInfoUnavailable');
+        throw createError(Forbidden, 'accountLoginRequired');
       }
       await services.user.join(request.userInfo, request.body);
       return {};
@@ -355,7 +359,7 @@ module.exports = fp(async (fastify, options) => {
     },
     async request => {
       if (!request.userInfo.id) {
-        throw createBusinessError(500, 'userInfoUnavailable');
+        throw createError(Forbidden, 'accountLoginRequired');
       }
       return services.user.tenantList(request.userInfo);
     }
@@ -384,7 +388,7 @@ module.exports = fp(async (fastify, options) => {
     },
     async request => {
       if (!request.userInfo.id) {
-        throw createBusinessError(500, 'userInfoUnavailable');
+        throw createError(Forbidden, 'accountLoginRequired');
       }
       await services.user.setDefaultTenant(request.userInfo, request.body);
       return {};

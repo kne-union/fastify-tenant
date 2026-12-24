@@ -215,6 +215,11 @@ describe('托管租户 applySnapshot 只对访问数据变化的成员通知 onP
     const members = baseMembers().map(member => (member.userId === 'acc-1' ? Object.assign({}, member, { roleCodes: ['sales'] }) : member));
     await apply(buildSnapshot({ members }));
     assert.deepEqual(notifiedUserIds(), ['acc-1']);
+    const changed = await fastify.tenant.models.user.findOne({ where: { userId: 'acc-1' } });
+    assert.deepEqual(
+      notified.flatMap(payload => payload.tenantUserIds),
+      [String(changed.id)]
+    );
   });
 
   it('新加入的成员不通知，被移除的成员通知', async () => {
