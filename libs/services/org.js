@@ -9,6 +9,20 @@ const { normalizeLeaderUserId } = require('../utils/normalizeLeaderUserId');
 const { createError } = require('../utils/intl');
 const { withTransaction } = require('../utils/withTransaction');
 
+/** 同步只合并普通扩展字段，例如 position；不能用传入的 options 整份覆盖 thirdLogin。 */
+const mergeSyncedUserOptions = (baseOptions, incomingOptions) => {
+  const next = Object.assign({}, baseOptions || {});
+  if (!incomingOptions || typeof incomingOptions !== 'object' || Array.isArray(incomingOptions)) {
+    return next;
+  }
+  Object.keys(incomingOptions).forEach(key => {
+    if (key !== 'thirdLogin') {
+      next[key] = incomingOptions[key];
+    }
+  });
+  return next;
+};
+
 module.exports = fp(async (fastify, options) => {
   const { models, services } = fastify[options.name];
   const { Op } = fastify.sequelize.Sequelize;
@@ -475,7 +489,7 @@ module.exports = fp(async (fastify, options) => {
             let userTrans;
             try {
               userTrans = await sq.transaction({ transaction: trans });
-              const { sourceId, orgSourceId, name, email, phone, ...rest } = userData;
+              const { sourceId, orgSourceId, name, email, phone, options: incomingOptions, ...rest } = userData;
               // 查找对应的组织
               const orgId = orgSourceId ? sourceIdToLocalId.get(orgSourceId) || null : null;
 
@@ -492,7 +506,7 @@ module.exports = fp(async (fastify, options) => {
                   status: 'open',
                   // org-sync should only sync org/user data; third-party id binding happens in third-login-result
                   // after OAuth verification.
-                  options: mergeThirdLoginTypeOptions(tenantUser.options, syncSource),
+                  options: mergeSyncedUserOptions(mergeThirdLoginTypeOptions(tenantUser.options, syncSource), incomingOptions),
                   ...rest
                 };
                 if (orgId) {
@@ -516,7 +530,7 @@ module.exports = fp(async (fastify, options) => {
                   syncSource,
                   sourceId,
                   // Only store the channel type; keep sourceId binding empty until OAuth/bind.
-                  options: mergeThirdLoginTypeOptions(null, syncSource),
+                  options: mergeSyncedUserOptions(mergeThirdLoginTypeOptions(null, syncSource), incomingOptions),
                   transaction: userTrans,
                   ...rest
                 });
