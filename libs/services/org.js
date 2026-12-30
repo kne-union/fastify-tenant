@@ -3,7 +3,7 @@ const { mergeThirdLoginTypeOptions } = require('../utils/thirdLoginBinding');
 const { getSequelize } = require('../utils/sequelize');
 const { ROW_TYPE_ORG, ROW_TYPE_USER, normalizeImportRows } = require('../utils/orgImportRows');
 const { orgLevelKey, collectOrgIdsByName } = require('../utils/orgLevel');
-const { sortSyncOrgsByHierarchy } = require('../utils/sortSyncOrgsByHierarchy');
+const { buildSyncOrgTree } = require('../utils/buildSyncOrgTree');
 const { buildOrgSubtreeUserCounts } = require('../utils/orgUserCount');
 const { buildUserOrgMembershipWhere, userBelongsToOrg, pickOrgIdsFromInput } = require('../utils/tenantOrgIds');
 const { normalizeLeaderUserId } = require('../utils/normalizeLeaderUserId');
@@ -417,119 +417,126 @@ module.exports = fp(async (fastify, options) => {
           let syncedOrgs = 0;
           let syncedUsers = 0;
 
-          // 上游部门列表不保证先父后子；不排序时子节点会因父级尚未入库而变成根节点
-          const orderedOrgs = sortSyncOrgsByHierarchy(orgs);
-
-          // 收集本次同步数据中的 sourceId
-          const incomingOrgSourceIds = new Set(orderedOrgs.map(o => o.sourceId));
-          const incomingUserSourceIds = new Set(users.map(u => u.sourceId));
-
-          // 1. 处理组织：按层级顺序创建/更新
-          for (const orgData of orderedOrgs) {
-            const { sourceId, parentSourceId, name, description, ...rest } = orgData;
-            // 查找本地parentId
-            let parentId = null;
-            if (parentSourceId) {
-              parentId = sourceIdToLocalId.get(parentSourceId) || null;
-            }
-
-            // 查找是否已存在同源同sourceId的组织
-            let org = await models.org.findOne({
-              where: { tenantId, syncSource, sourceId },
-              transaction: trans
-            });
-
-            if (org) {
-              // 更新
-              await org.update(
-                {
-                  name,
-                  description,
-                  parentId,
-                  status: 'open',
-                  ...rest
-                },
-                { transaction: trans }
-              );
-            } else {
-              // 创建
-              org = await models.org.create(
-                {
-                  tenantId,
-                  parentId,
-                  name,
-                  description,
-                  status: 'open',
-                  synced: true,
-                  syncSource,
-                  sourceId,
-                  ...rest
-                },
-                { transaction: trans }
-              );
-            }
-
-            sourceIdToLocalId.set(sourceId, org.id);
-            syncedOrgs++;
+          // 1. 原始数据收成树：子部门即使排在父部门前面，也按层处理
+          const tree = buildSyncOrgTree(orgs);
+          if (tree.unplaced.length) {
+            fastify.log.warn({ tenantId, syncSource, unplaced: tree.unplaced }, '上游部门的父级不在本次数据中，未写入组织树');
           }
 
-          // 2. 关闭不在本次同步数据中的组织
+          const incomingUserSourceIds = new Set((users || []).map(user => user.sourceId));
+
+          // 2. 按层新增 / 修改组织
+          for (const level of tree.levels) {
+            for (const node of level) {
+              const { sourceId, parentSourceId, name, description, ...rest } = node.data;
+              const parentId = node.parentSourceId ? sourceIdToLocalId.get(node.parentSourceId) || null : null;
+              let org = await models.org.findOne({
+                where: { tenantId, syncSource, sourceId: node.sourceId },
+                transaction: trans
+              });
+
+              if (org) {
+                await org.update(
+                  {
+                    name,
+                    description,
+                    parentId,
+                    status: 'open',
+                    ...rest
+                  },
+                  { transaction: trans }
+                );
+              } else {
+                org = await models.org.create(
+                  {
+                    tenantId,
+                    parentId,
+                    name,
+                    description,
+                    status: 'open',
+                    synced: true,
+                    syncSource,
+                    sourceId: node.sourceId,
+                    ...rest
+                  },
+                  { transaction: trans }
+                );
+              }
+
+              sourceIdToLocalId.set(node.sourceId, org.id);
+              syncedOrgs++;
+            }
+          }
+
+          // 关闭本次树上没有的同步组织：上游已删除，或父级不在本次数据中
+          const placedSourceIds = [...sourceIdToLocalId.keys()];
           await models.org.update(
             { status: 'closed' },
             {
-              where: {
-                tenantId,
-                syncSource,
-                sourceId: { [Op.notIn]: [...incomingOrgSourceIds] },
-                status: 'open'
-              },
+              where: Object.assign({ tenantId, syncSource, status: 'open' }, placedSourceIds.length ? { sourceId: { [Op.notIn]: placedSourceIds } } : {}),
               transaction: trans
             }
           );
 
+          const tenantOrgs = await models.org.findAll({
+            where: { tenantId },
+            attributes: ['id', 'syncSource'],
+            transaction: trans,
+            raw: true
+          });
+          const syncSourceByOrgId = new Map(tenantOrgs.map(org => [String(org.id), org.syncSource || null]));
+
           // 3. 处理用户（每人一个 SAVEPOINT：单条 SQL 失败只回滚该用户，不污染外层事务）
           const sq = getSequelize(fastify);
-          for (const userData of users) {
+          const usersBySourceId = new Map();
+          (users || []).forEach(userData => {
+            if (!userData || userData.sourceId == null || userData.sourceId === '') {
+              return;
+            }
+            const sourceId = String(userData.sourceId);
+            if (!usersBySourceId.has(sourceId)) {
+              usersBySourceId.set(sourceId, Object.assign({}, userData, { sourceId, orgSourceIds: [] }));
+            }
+            const grouped = usersBySourceId.get(sourceId);
+            if (userData.orgSourceId != null && userData.orgSourceId !== '') {
+              const orgSourceId = String(userData.orgSourceId);
+              if (!grouped.orgSourceIds.includes(orgSourceId)) {
+                grouped.orgSourceIds.push(orgSourceId);
+              }
+            }
+          });
+
+          for (const userData of usersBySourceId.values()) {
             let userTrans;
             try {
               userTrans = await sq.transaction({ transaction: trans });
-              const { sourceId, orgSourceId, name, email, phone, options: incomingOptions, ...rest } = userData;
-              // 查找对应的组织
-              const orgId = orgSourceId ? sourceIdToLocalId.get(orgSourceId) || null : null;
+              const { sourceId, orgSourceId, orgSourceIds, name, email, phone, options: incomingOptions, ...rest } = userData;
+              const syncedOrgIds = orgSourceIds.map(id => sourceIdToLocalId.get(id)).filter(Boolean);
 
-              // 查找是否已存在同源同sourceId的用户
               let tenantUser = await models.user.findOne({
                 where: { tenantId, syncSource, sourceId },
                 transaction: userTrans
               });
 
               if (tenantUser) {
-                // 更新
+                const keptOrgIds = (Array.isArray(tenantUser.tenantOrgIds) ? tenantUser.tenantOrgIds : []).filter(orgId => syncSourceByOrgId.get(String(orgId)) !== syncSource);
                 const updateData = {
                   name,
                   status: 'open',
                   // org-sync should only sync org/user data; third-party id binding happens in third-login-result
                   // after OAuth verification.
                   options: mergeSyncedUserOptions(mergeThirdLoginTypeOptions(tenantUser.options, syncSource), incomingOptions),
-                  ...rest
+                  ...rest,
+                  tenantOrgIds: [...new Set(keptOrgIds.map(String).concat(syncedOrgIds.map(String)))]
                 };
-                if (orgId) {
-                  const existingOrgIds = Array.isArray(tenantUser.tenantOrgIds) ? tenantUser.tenantOrgIds : [];
-                  if (!existingOrgIds.includes(orgId)) {
-                    existingOrgIds.push(orgId);
-                  }
-                  updateData.tenantOrgIds = existingOrgIds;
-                }
                 await tenantUser.update(updateData, { transaction: userTrans });
               } else {
-                // 创建
-                const tenantOrgIds = orgId ? [orgId] : [];
                 tenantUser = await services.user.create({
                   tenantId,
                   name,
                   email: email || undefined,
                   phone: phone || undefined,
-                  tenantOrgIds,
+                  tenantOrgIds: syncedOrgIds,
                   synced: true,
                   syncSource,
                   sourceId,
@@ -555,15 +562,11 @@ module.exports = fp(async (fastify, options) => {
           }
 
           // 4. 关闭不在本次同步数据中的用户
+          const incomingUserIds = [...incomingUserSourceIds];
           await models.user.update(
             { status: 'closed' },
             {
-              where: {
-                tenantId,
-                syncSource,
-                sourceId: { [Op.notIn]: [...incomingUserSourceIds] },
-                status: 'open'
-              },
+              where: Object.assign({ tenantId, syncSource, status: 'open' }, incomingUserIds.length ? { sourceId: { [Op.notIn]: incomingUserIds } } : {}),
               transaction: trans
             }
           );
