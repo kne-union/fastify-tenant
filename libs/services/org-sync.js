@@ -1,6 +1,7 @@
 const fp = require('fastify-plugin');
 const get = require('lodash/get');
 const { resolveLinkedTargetProps } = require('../utils/resolveLinkedTargetProps');
+const { resolveOrgSyncSchedule, scheduleFromConfig } = require('../utils/orgSyncSchedule');
 const { createError } = require('../utils/intl');
 
 module.exports = fp(async (fastify, options) => {
@@ -23,7 +24,7 @@ module.exports = fp(async (fastify, options) => {
       where: { tenantId }
     });
     if (!record) {
-      return { enabled: false, source: null, syncInterval: null, targetId: null, lastSyncTime: null, syncSupported, sourceOptions };
+      return { enabled: false, source: null, syncInterval: null, schedule: null, targetId: null, lastSyncTime: null, syncSupported, sourceOptions };
     }
     const tenantSetting = await fastify.tenant.services.setting.detail({ tenantId });
     const tenantProps = resolveLinkedTargetProps(tenantSetting, record.config.targetId);
@@ -32,6 +33,7 @@ module.exports = fp(async (fastify, options) => {
       enabled: true,
       source: record.type,
       syncInterval: (record.config && record.config.syncInterval) || null,
+      schedule: scheduleFromConfig(record.config),
       targetId: (record.config && record.config.targetId) || null,
       lastSyncTime: record.lastSyncAt,
       status: record.status,
@@ -41,26 +43,38 @@ module.exports = fp(async (fastify, options) => {
     };
   };
 
-  const saveConfig = async ({ tenantId, source, syncInterval, targetId }) => {
+  const saveConfig = async ({ tenantId, source, syncInterval, targetId, schedule }) => {
     await services.managed?.assertNotManaged(tenantId);
+    const resolved = resolveOrgSyncSchedule({ syncInterval, schedule });
+    if (!resolved) {
+      throw createError(null, 'orgSyncScheduleInvalid');
+    }
+    const nextConfig = { syncInterval: resolved.syncInterval, targetId, schedule: resolved.schedule };
     const [record, created] = await models.orgSync.findOrCreate({
       where: { tenantId },
       defaults: {
         tenantId,
         type: source,
-        config: { syncInterval, targetId },
+        config: nextConfig,
         status: 'running'
       }
     });
+    const previous = created
+      ? null
+      : {
+          type: record.type,
+          targetId: record.config && record.config.targetId
+        };
     if (!created) {
       await record.update({
         type: source,
-        config: { syncInterval, targetId }
+        config: nextConfig
       });
     }
     await services.thirdLogin.saveConfig({ tenantId, source, targetId });
 
-    if (typeof options.syncOrgTask === 'function') {
+    const shouldTrigger = created || previous.type !== source || previous.targetId !== targetId;
+    if (shouldTrigger && typeof options.syncOrgTask === 'function') {
       await triggerSync({ tenantId });
     }
     return record;

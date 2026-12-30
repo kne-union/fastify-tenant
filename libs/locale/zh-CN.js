@@ -76,9 +76,11 @@ module.exports = {
   orgSyncConfigNotFound: '未找到同步配置，请先保存关联配置',
   orgMessageSenderNotConfigured: 'sendOrgMessage 未配置，无法发送消息',
   orgSyncConfigInvalid: '未找到有效的组织同步配置，无法发送消息',
+  orgSyncScheduleInvalid: '同步频率无效，请设置每 N 天/周/月/年，或关闭自动同步',
   orgMessageNoExternalUser: '所选用户中没有可发送消息的外部用户',
 
   thirdLoginConfigNotFound: '未找到对应的第三方登录配置',
+  tenantThirdLoginChannelAddForbidden: '租户端不能添加登录渠道，请联系系统管理员',
   thirdLoginConfigInvalid: '未找到有效的第三方登录配置',
   thirdLoginTargetRequired: '请指定第三方登录配置 targetId',
   targetIdRequired: 'targetId不能为空',

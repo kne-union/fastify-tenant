@@ -762,7 +762,19 @@ module.exports = fp(async (fastify, options) => {
               enum: ['daily', 'weekly', 'monthly', 'yearly', 'off'],
               description: '自动同步周期：daily 每天，weekly 每周，monthly 每月，yearly 每年，off 关闭自动同步'
             },
-            targetId: { type: 'string', description: '关联的租户环境变量目标 ID（存放同步源配置）' }
+            targetId: { type: 'string', description: '关联的租户环境变量目标 ID（存放同步源配置）' },
+            schedule: {
+              type: 'object',
+              nullable: true,
+              description: '周期规则：{ every, unit, sendAt, weekday }，unit 为 day/week/month/year；sendAt 为 HH:mm，weekday 为 1-7（周一到周日）',
+              properties: {
+                every: { type: 'integer', minimum: 1 },
+                unit: { type: 'string', enum: ['day', 'week', 'month', 'year'] },
+                sendAt: { type: 'string', description: '执行时间，HH:mm' },
+                weekday: { type: 'integer', minimum: 1, maximum: 7, description: '星期，1 为周一，7 为周日；仅 unit 为 week 时有效' },
+                timezone: { type: 'string' }
+              }
+            }
           },
           required: ['tenantId', 'source', 'syncInterval', 'targetId']
         },
@@ -770,8 +782,8 @@ module.exports = fp(async (fastify, options) => {
       }
     },
     async request => {
-      const { tenantId, source, syncInterval, targetId } = request.body;
-      await services.orgSync.saveConfig({ tenantId, source, syncInterval, targetId });
+      const { tenantId, source, syncInterval, targetId, schedule } = request.body;
+      await services.orgSync.saveConfig({ tenantId, source, syncInterval, targetId, schedule });
       return {};
     }
   );
