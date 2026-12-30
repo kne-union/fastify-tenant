@@ -3,6 +3,7 @@ const { mergeThirdLoginTypeOptions } = require('../utils/thirdLoginBinding');
 const { getSequelize } = require('../utils/sequelize');
 const { ROW_TYPE_ORG, ROW_TYPE_USER, normalizeImportRows } = require('../utils/orgImportRows');
 const { orgLevelKey, collectOrgIdsByName } = require('../utils/orgLevel');
+const { sortSyncOrgsByHierarchy } = require('../utils/sortSyncOrgsByHierarchy');
 const { buildOrgSubtreeUserCounts } = require('../utils/orgUserCount');
 const { buildUserOrgMembershipWhere, userBelongsToOrg, pickOrgIdsFromInput } = require('../utils/tenantOrgIds');
 const { normalizeLeaderUserId } = require('../utils/normalizeLeaderUserId');
@@ -416,12 +417,15 @@ module.exports = fp(async (fastify, options) => {
           let syncedOrgs = 0;
           let syncedUsers = 0;
 
+          // 上游部门列表不保证先父后子；不排序时子节点会因父级尚未入库而变成根节点
+          const orderedOrgs = sortSyncOrgsByHierarchy(orgs);
+
           // 收集本次同步数据中的 sourceId
-          const incomingOrgSourceIds = new Set(orgs.map(o => o.sourceId));
+          const incomingOrgSourceIds = new Set(orderedOrgs.map(o => o.sourceId));
           const incomingUserSourceIds = new Set(users.map(u => u.sourceId));
 
           // 1. 处理组织：按层级顺序创建/更新
-          for (const orgData of orgs) {
+          for (const orgData of orderedOrgs) {
             const { sourceId, parentSourceId, name, description, ...rest } = orgData;
             // 查找本地parentId
             let parentId = null;
