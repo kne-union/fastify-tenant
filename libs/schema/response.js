@@ -227,6 +227,7 @@ const orgSyncConfig = () =>
     enabled: bool('是否已开启组织关联'),
     source: str('同步源：wecom 企业微信，dingtalk 钉钉，beisen 北森'),
     syncInterval: str('同步周期：daily / weekly / monthly / yearly / off'),
+    schedule: any('周期规则：{ every, unit, sendAt, weekday, timezone }，关闭自动同步时为空'),
     targetId: str('关联的租户环境变量目标 ID'),
     lastSyncTime: any('最后同步时间'),
     status: str('同步状态'),

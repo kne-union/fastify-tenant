@@ -116,7 +116,7 @@ function createControllerServices(overrides = {}) {
       saveBindSetting: async ({ allowThirdLoginBind }) => ({ allowThirdLoginBind: Boolean(allowThirdLoginBind) })
     },
     orgSync: {
-      getConfig: async () => ({ enabled: false, source: null, syncInterval: null, targetId: null, lastSyncTime: null, syncSupported: false, sourceOptions: [] }),
+      getConfig: async () => ({ enabled: false, source: null, syncInterval: null, schedule: null, targetId: null, lastSyncTime: null, syncSupported: false, sourceOptions: [] }),
       saveConfig: noop,
       cancelConfig: noop,
       triggerSync: noop,

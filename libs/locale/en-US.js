@@ -76,9 +76,11 @@ module.exports = {
   orgSyncConfigNotFound: 'Sync configuration not found, please save the link configuration first',
   orgMessageSenderNotConfigured: 'sendOrgMessage is not configured, unable to send messages',
   orgSyncConfigInvalid: 'No valid organization sync configuration found, unable to send messages',
+  orgSyncScheduleInvalid: 'Invalid sync interval. Set every N days/weeks/months/years, or turn auto sync off',
   orgMessageNoExternalUser: 'None of the selected users can receive external messages',
 
   thirdLoginConfigNotFound: 'Third-party login configuration not found',
+  tenantThirdLoginChannelAddForbidden: 'The tenant cannot add a login channel. Please contact the system administrator.',
   thirdLoginConfigInvalid: 'No valid third-party login configuration found',
   thirdLoginTargetRequired: 'Please specify the third-party login configuration targetId',
   targetIdRequired: 'targetId is required',

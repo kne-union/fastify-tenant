@@ -72,7 +72,6 @@ describe('controllers 全路由冒烟（期望 <500，覆盖 handler 注册）',
       ['POST', `${prefix}/third-login`, { payload: { platform: 'wecom', tenantId: 't1' } }],
       ['POST', `${prefix}/third-login-result`, { payload: { platform: 'wecom', tenantId: 't1' } }],
       ['GET', `${prefix}/third-login-config`, {}],
-      ['POST', `${prefix}/third-login-config-save`, { payload: { source: 'wecom', targetId: 'TARGET_LINKED_X' } }],
       ['POST', `${prefix}/third-login-config-cancel`, { payload: { source: 'wecom', targetId: 'TARGET_LINKED_X' } }],
       ['POST', `${prefix}/third-login-bind-setting`, { payload: { allowThirdLoginBind: true } }],
       ['POST', `${prefix}/third-login-bind-token`, { payload: { id: '1', platform: 'wecom', targetId: 'TARGET_LINKED_X' } }],
@@ -84,6 +83,15 @@ describe('controllers 全路由冒烟（期望 <500，覆盖 handler 注册）',
         await injectOk(app, method, url, extra);
       });
     }
+
+    it('POST /third-login-config-save is forbidden for tenant users', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `${prefix}/third-login-config-save`,
+        payload: { source: 'wecom', targetId: 'TARGET_LINKED_X' }
+      });
+      assert.equal(res.statusCode, 403);
+    });
   });
 
   describe('tenant-permission.js', () => {
